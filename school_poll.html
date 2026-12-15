@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Опрос: любимое лакомство на перемене</title>
+<style>
+  :root{
+    --accent:#6c5ce7;
+    --accent2:#00b894;
+    --bg:#f4f5fb;
+    --card:#ffffff;
+    --text:#2d3436;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;
+    padding:clamp(12px,3vw,32px);
+    line-height:1.5;
+  }
+  .wrap{max-width:760px;margin:0 auto}
+  header{
+    background:linear-gradient(135deg,var(--accent),#a29bfe);
+    color:#fff;border-radius:16px;
+    padding:clamp(20px,4vw,36px);
+    text-align:center;margin-bottom:20px;
+  }
+  header h1{font-size:clamp(1.4rem,5vw,2rem);margin-bottom:8px}
+  header p{opacity:.92;font-size:clamp(.95rem,3vw,1.05rem)}
+  .card{
+    background:var(--card);border-radius:16px;
+    padding:clamp(18px,4vw,30px);
+    box-shadow:0 4px 16px rgba(45,52,54,.08);
+    margin-bottom:20px;
+  }
+  .card h2{font-size:clamp(1.1rem,4vw,1.3rem);margin-bottom:16px}
+  .question{font-weight:600;margin-bottom:14px;font-size:1.05rem}
+  .option{
+    display:flex;align-items:center;gap:12px;
+    border:2px solid #e6e7f0;border-radius:12px;
+    padding:14px 16px;margin-bottom:10px;cursor:pointer;
+    transition:border-color .2s, background .2s;
+    font-size:1rem;
+  }
+  .option:hover{border-color:var(--accent);background:#f3f2ff}
+  .option input{width:20px;height:20px;accent-color:var(--accent);flex-shrink:0}
+  .option .emoji{font-size:1.5rem}
+  .vote-btn{
+    width:100%;margin-top:14px;
+    background:var(--accent);color:#fff;border:none;
+    padding:15px;border-radius:12px;font-size:1.05rem;font-weight:600;
+    cursor:pointer;transition:opacity .2s;
+  }
+  .vote-btn:hover{opacity:.9}
+  .vote-btn:disabled{opacity:.5;cursor:not-allowed}
+  .error{color:#d63031;font-size:.9rem;margin-top:10px;display:none}
+  table{width:100%;border-collapse:collapse;margin-top:8px}
+  th,td{padding:12px;border-bottom:1px solid #e6e7f0;text-align:left;font-size:.98rem}
+  th{background:#f3f2ff;color:var(--accent);font-weight:600}
+  td:last-child,th:last-child{text-align:right;font-weight:600}
+  .bar-wrap{background:#eceef6;border-radius:8px;height:12px;width:100%;max-width:280px;overflow:hidden}
+  .bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0;transition:width .8s}
+  .total{margin-top:14px;font-weight:600;color:var(--accent2)}
+  .reset-btn{
+    margin-top:14px;background:none;border:2px solid var(--accent);
+    color:var(--accent);padding:10px 20px;border-radius:12px;
+    font-size:.95rem;font-weight:600;cursor:pointer;
+  }
+  .hidden{display:none}
+  footer{text-align:center;color:#9aa0a8;font-size:.85rem;margin-top:8px}
+  @media (max-width:480px){
+    th,td{padding:9px 6px}
+    .bar-wrap{max-width:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🍦 Школьный опрос</h1>
+    <p>Какое лакомство ты выберешь на большой перемене?</p>
+  </header>
+
+  <!-- ЭТАП 1: ОПРОСНИК -->
+  <div class="card" id="pollCard">
+    <h2>Опрос</h2>
+    <p class="question">Что ты больше всего любишь перекусить на перемене? Выбери один вариант:</p>
+
+    <label class="option"><input type="radio" name="answer" value="Мороженое"><span class="emoji">🍦</span> Мороженое</label>
+    <label class="option"><input type="radio" name="answer" value="Чипсы"><span class="emoji">🥔</span> Чипсы</label>
+    <label class="option"><input type="radio" name="answer" value="Фрукты"><span class="emoji">🍎</span> Фрукты</label>
+    <label class="option"><input type="radio" name="answer" value="Сок"><span class="emoji">🧃</span> Сок</label>
+
+    <button class="vote-btn" id="voteBtn">Проголосовать</button>
+    <p class="error" id="error">Пожалуйста, выбери один из вариантов!</p>
+  </div>
+
+  <!-- ЭТАП 2: РЕЗУЛЬТАТЫ -->
+  <div class="card hidden" id="resultsCard">
+    <h2>📊 Результаты опроса</h2>
+    <table id="resultsTable">
+      <thead>
+        <tr><th>Вариант</th><th>Голосов</th><th style="min-width:120px">Наглядно</th><th>Проценты</th></tr>
+      </thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+    <p class="total" id="totalLine"></p>
+    <button class="reset-btn" id="resetBtn">Сбросить результаты</button>
+  </div>
+
+  <footer>Мини-веб-приложение для школьного проекта · «Опрос по интересам класса»</footer>
+</div>
+
+<script>
+// Данные хранятся в localStorage, как счётчик голосов
+var STORAGE_KEY = 'school_poll_votes';
+var EMOJI = {'Мороженое':'🍦','Чипсы':'🥔','Фрукты':'🍎','Сок':'🧃'};
+var DEFAULTS = {'Мороженое':0,'Чипсы':0,'Фрукты':0,'Сок':0};
+
+function loadVotes(){
+  try{
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){ return Object.assign({}, DEFAULTS, JSON.parse(raw)); }
+  }catch(e){}
+  return Object.assign({}, DEFAULTS);
+}
+function saveVotes(v){ localStorage.setItem(STORAGE_KEY, JSON.stringify(v)); }
+
+// На случай первого захода — маленькая демо-статистика, чтобы проценты были наглядны
+function seedIfEmpty(){
+  var v = loadVotes();
+  var sum = 0; for(var k in v) sum += v[k];
+  if(sum === 0){
+    v = {'Мороженое':5,'Чипсы':3,'Фрукты':4,'Сок':3};
+    saveVotes(v);
+  }
+  return v;
+}
+
+function renderResults(){
+  var votes = loadVotes();
+  var total = 0;
+  for(var k in votes) total += votes[k];
+
+  var tbody = document.getElementById('resultsBody');
+  tbody.innerHTML = '';
+  var percentSum = 0;
+  var keys = Object.keys(votes);
+  keys.forEach(function(k, i){
+    var pct = total ? (votes[k] * 100 / total) : 0;
+    if(i === keys.length - 1){
+      // Последний вариант добирает остаток, чтобы сумма была ровно 100%
+      pct = 100 - percentSum;
+      percentSum = 100;
+    } else {
+      pct = Math.round(pct * 10) / 10;
+      percentSum += pct;
+    }
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td>' + EMOJI[k] + ' ' + k + '</td>' +
+      '<td>' + votes[k] + '</td>' +
+      '<td><div class="bar-wrap"><div class="bar" style="width:' + pct + '%"></div></div></td>' +
+      '<td>' + pct.toFixed(1) + '%</td>';
+    tbody.appendChild(tr);
+  });
+  document.getElementById('totalLine').textContent = 'Всего голосов: ' + total + ' · Сумма процентов: 100%';
+}
+
+document.getElementById('voteBtn').addEventListener('click', function(){
+  var checked = document.querySelector('input[name="answer"]:checked');
+  var err = document.getElementById('error');
+  if(!checked){
+    err.style.display = 'block';
+    return;
+  }
+  err.style.display = 'none';
+  var votes = loadVotes();
+  votes[checked.value] += 1;
+  saveVotes(votes);
+  localStorage.setItem(STORAGE_KEY + '_voted', '1');
+  document.getElementById('pollCard').classList.add('hidden');
+  document.getElementById('resultsCard').classList.remove('hidden');
+  renderResults();
+});
+
+document.getElementById('resetBtn').addEventListener('click', function(){
+  saveVotes(Object.assign({}, DEFAULTS));
+  localStorage.removeItem(STORAGE_KEY + '_voted');
+  seedIfEmpty();
+  // вернуться к опроснику
+  document.querySelectorAll('input[name="answer"]').forEach(function(r){ r.checked = false; });
+  document.getElementById('resultsCard').classList.add('hidden');
+  document.getElementById('pollCard').classList.remove('hidden');
+});
+
+// при загрузке показываем результаты, если пользователь уже голосовал
+(function(){
+  var voted = localStorage.getItem(STORAGE_KEY + '_voted');
+  seedIfEmpty();
+  if(voted === '1'){
+    document.getElementById('pollCard').classList.add('hidden');
+    document.getElementById('resultsCard').classList.remove('hidden');
+    renderResults();
+  }
+})();
+</script>
+</body>
+</html>
